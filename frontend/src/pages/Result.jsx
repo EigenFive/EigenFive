@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useAppState } from "../AppState";
+import AuthorityComments from "../components/AuthorityComments";
 
 export default function Result() {
   const { state, update } = useAppState();
@@ -39,6 +40,9 @@ export default function Result() {
           </label>
         ))}
       </div>
+
+      <AuthorityComments />
+
       <div className="row">
         <button onClick={() => navigate("/review")}>Back to review</button>
         <button onClick={() => alert("Demo: PDF download comes with the backend")}>Download draft form</button>

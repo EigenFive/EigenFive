@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
+import LogoutButton from "./LogoutButton";
 
 const steps = [
   ["/", "Start"],
@@ -33,7 +34,7 @@ export default function Layout() {
           <Link to="/home" className={pathname === "/home" ? "homelink on" : "homelink"}>
             Home
           </Link>
-          <span className="demo">Demo, sample data only</span>
+          <LogoutButton />
         </div>
       </aside>
       <main className="main">
