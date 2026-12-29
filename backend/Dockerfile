@@ -1,8 +1,10 @@
 FROM python:3.12-slim
 
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
 WORKDIR /app
 
-# Install system dependencies needed if building packages from source
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev gcc \
     && rm -rf /var/lib/apt/lists/*
@@ -14,4 +16,4 @@ COPY . .
 
 EXPOSE 5000
 
-CMD ["flask", "--app", "app", "run", "--host=0.0.0.0", "--port=5000", "--debug"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "5000", "--reload"]

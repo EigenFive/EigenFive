@@ -34,51 +34,17 @@ tags:
 paths:
   /hello:
     get:
-      summary: Say hello to a user
-      operationId: sayHello
-      parameters:
-      - name: name
-        in: query
-        required: true
-        description: Name of the user to greet
-        schema:
-          type: string
-          minLength: 1
-        example: Alice
+      summary: Health check
+      operationId: api.healthy.hello
       responses:
         '200':
-          description: Greeting message returned
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GreetingResponse'
-              examples:
-                alice:
-                  summary: Greeting for Alice
-                  value:
-                    message: Hello, Alice!
-                bob:
-                  summary: Greeting for Bob
-                  value:
-                    message: Hello, Bob!
-        '400':
-          description: Missing or empty name parameter
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: INVALID_NAME
-                message: Query parameter 'name' is required.
-      tags:
-      - Greeting
-      security: []
+          description: OK
   /cities:
     get:
       tags:
-      - Reference
+        - Reference
       summary: List supported cities (Start page)
-      operationId: listCities
+      operationId: api.cities.list_cities
       responses:
         '200':
           description: Cities
@@ -605,12 +571,38 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Create a new user account
+      operationId: api.auth.register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/login:
     post:
       tags:
       - Auth
       summary: Sign in as applicant or administrator (Login page)
-      operationId: login
+      operationId: api.auth.login
       security: []
       requestBody:
         required: true
@@ -648,7 +640,10 @@ paths:
       tags:
       - Auth
       summary: Current user, used to restore the session
-      operationId: getMe
+      security:
+        - bearerAuth: []
+        - {}
+      operationId: api.auth.get_me
       responses:
         '200':
           description: Current user
@@ -663,7 +658,7 @@ paths:
       tags:
       - Auth
       summary: Sign out (Log out button)
-      operationId: logout
+      operationId: api.auth.logout
       responses:
         '204':
           description: Signed out
@@ -877,6 +872,12 @@ components:
           example:
             code: FORBIDDEN
             message: Administrator access only.
+    BadRequest:
+      description: Invalid request payload
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
     GreetingResponse:
       type: object
@@ -1237,10 +1238,47 @@ components:
         appointment_to_set: 1
         waiting_for_student: 1
         appointment_set: 1
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+        full_name:
+          type: string
+          maxLength: 120
+          nullable: true
+    UserResponse:
+      type: object
+      required: [id, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+          nullable: true
+        role:
+          type: string
+          example: user
+        created_at:
+          type: string
+          format: date-time
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      x-bearerInfoFunc: security.decode_bearer_token
 security:
 - bearerAuth: []

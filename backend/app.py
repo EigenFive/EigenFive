@@ -1,78 +1,41 @@
 import os
-from flask import Flask, jsonify, request
-from flask_cors import CORS
-from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from pathlib import Path
+import connexion
+from connexion.middleware import MiddlewarePosition
+from starlette.middleware.cors import CORSMiddleware
+from db import db
+from dev_resolver import DevStubResolver
+from security import decode_bearer_token
 
-app = Flask(__name__)
-CORS(app, origins=["http://localhost:5173"])
+app = connexion.FlaskApp(__name__, specification_dir="./")
 
-app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv(
-    "DATABASE_URL",
-    "postgresql://appuser:secretpassword@db:5432/appdb",
+# Connexion 3 runs on ASGI, so attach CORS via Starlette middleware
+app.add_middleware(
+    CORSMiddleware,
+    position=MiddlewarePosition.BEFORE_ROUTING,
+    allow_origins=[os.getenv("CORS_ORIGIN", "http://localhost:5173")],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-db = SQLAlchemy(app)
+flask_app = app.app
+flask_app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv(
+    "DATABASE_URL",
+    "postgresql+psycopg://eigenfive:eigenfive@db:5432/eigenfive",
+)
+flask_app.secret_key = os.getenv("SECRET_KEY", "dev-only-insecure-secret-change-me")
+flask_app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+db.init_app(flask_app)
 
+stub_unimplemented = os.getenv("DEV_STUB_UNIMPLEMENTED", "").lower() in {"1", "true", "yes"}
+resolver = DevStubResolver(allow_stubs=stub_unimplemented)
 
-def ensure_test_table():
-    try:
-        db.session.execute(
-            text(
-                """
-                CREATE TABLE IF NOT EXISTS connection_checks (
-                    id SERIAL PRIMARY KEY,
-                    message TEXT NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                """
-            )
-        )
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-
-
-@app.route("/api/health")
-def health():
-    ensure_test_table()
-    version = db.session.execute(text("SELECT version();")).scalar()
-    return jsonify({"status": "ok", "postgres_version": version})
-
-
-@app.route("/api/checks", methods=["GET"])
-def list_checks():
-    ensure_test_table()
-    rows = db.session.execute(
-        text("SELECT id, message, created_at FROM connection_checks ORDER BY id DESC LIMIT 10;")
-    ).mappings().all()
-    return jsonify([dict(r, created_at=r["created_at"].isoformat()) for r in rows])
-
-
-@app.route("/api/checks", methods=["POST"])
-def create_check():
-    ensure_test_table()
-    payload = request.get_json(silent=True) or {}
-    message = (payload.get("message") or "").strip()
-    if not message:
-        return jsonify({"error": "message is required"}), 400
-
-    row = db.session.execute(
-        text(
-            """
-            INSERT INTO connection_checks (message)
-            VALUES (:message)
-            RETURNING id, message, created_at;
-            """
-        ),
-        {"message": message},
-    ).mappings().one()
-    db.session.commit()
-
-    return jsonify(dict(row, created_at=row["created_at"].isoformat())), 201
-
+app.add_api(
+    "openapi.yaml",
+    strict_validation=True,
+    resolver=resolver,
+)
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(f"{Path(__file__).stem}:app", host="0.0.0.0", port=5000)

@@ -1,0 +1,2103 @@
+openapi: 3.0.3
+info:
+  description: |
+    Endpoints the React frontend needs for the residence permit assistant. Draft written from the frontend pages (Start, Upload, Interview, Review, Result, Home). Merge into the shared openapi.yaml and adjust names with the backend.
+  title: Eat bureaucracy for breakfast API
+  version: 0.2.0
+servers:
+- description: Local Prism mock server
+  url: http://localhost:4010
+security:
+- bearerAuth: []
+tags:
+- description: Starter example endpoint.
+  name: Greeting
+- description: Cities and the document checklist for each city.
+  name: Reference
+- description: "Create, read and update an application."
+  name: Applications
+- description: "Upload documents, run OCR and the AI check."
+  name: Documents
+- description: Questions that remain after scanning the documents.
+  name: Questions
+- description: "Applicant data with confidence tags, edit and confirm, submit."
+  name: Review
+- description: PDF download and email draft.
+  name: Output
+- description: "Status, comments and the biometric appointment, seen by the student."
+  name: Portal
+- description: "Sign in, sign out and the current user."
+  name: Auth
+- description: "Ausländerbehörde review: list, search, comments and appointments."
+  name: Admin
+paths:
+  /admin/application-counts:
+    get:
+      operationId: admin_application_counts
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationCounts"
+          description: Counts
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+        "403":
+          content:
+            application/json:
+              example:
+                code: FORBIDDEN
+                message: Administrator access only.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Signed in, but not allowed for this role"
+      summary: Counts per status for the cards above the list
+      tags:
+      - Admin
+      x-openapi-router-controller: openapi_server.controllers.admin_controller
+  /admin/applications:
+    get:
+      operationId: admin_list_applications
+      parameters:
+      - description: "Search in ID, name, type, city and status"
+        explode: true
+        in: query
+        name: q
+        required: false
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          $ref: "#/components/schemas/ApplicationStatus"
+        style: form
+      - explode: true
+        in: query
+        name: aiCheck
+        required: false
+        schema:
+          $ref: "#/components/schemas/AiCheckLevel"
+        style: form
+      - explode: true
+        in: query
+        name: city
+        required: false
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: process
+        required: false
+        schema:
+          $ref: "#/components/schemas/ProcessType"
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/AdminApplicationSummary"
+                type: array
+          description: Applications
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+        "403":
+          content:
+            application/json:
+              example:
+                code: FORBIDDEN
+                message: Administrator access only.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Signed in, but not allowed for this role"
+      summary: Review list with search and filters (Applications to review)
+      tags:
+      - Admin
+      x-openapi-router-controller: openapi_server.controllers.admin_controller
+  /admin/applications/{applicationId}:
+    get:
+      operationId: admin_get_application
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminApplicationDetail"
+          description: Application
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Not found
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+        "403":
+          content:
+            application/json:
+              example:
+                code: FORBIDDEN
+                message: Administrator access only.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Signed in, but not allowed for this role"
+      summary: "One application with documents, applicant data, comments and appointment\
+        \ (Review page)"
+      tags:
+      - Admin
+      x-openapi-router-controller: openapi_server.controllers.admin_controller
+  /admin/applications/{applicationId}/appointment:
+    put:
+      operationId: admin_set_appointment
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Appointment"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Not found
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+        "403":
+          content:
+            application/json:
+              example:
+                code: FORBIDDEN
+                message: Administrator access only.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Signed in, but not allowed for this role"
+      summary: Set or change the biometric appointment. Sets the status to appointment_set
+      tags:
+      - Admin
+      x-openapi-router-controller: openapi_server.controllers.admin_controller
+  /admin/applications/{applicationId}/comments:
+    post:
+      operationId: admin_add_comment
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/adminAddComment_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+          description: Created
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Not found
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+        "403":
+          content:
+            application/json:
+              example:
+                code: FORBIDDEN
+                message: Administrator access only.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Signed in, but not allowed for this role"
+      summary: Send a comment to the student. Sets the status to waiting_for_student
+      tags:
+      - Admin
+      x-openapi-router-controller: openapi_server.controllers.admin_controller
+  /admin/applications/{applicationId}/documents/{documentId}/file:
+    get:
+      operationId: admin_download_document
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: documentId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                format: binary
+                type: string
+            image/jpeg:
+              schema:
+                format: binary
+                type: string
+            image/png:
+              schema:
+                format: binary
+                type: string
+          description: The file
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Not found
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+        "403":
+          content:
+            application/json:
+              example:
+                code: FORBIDDEN
+                message: Administrator access only.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: "Signed in, but not allowed for this role"
+      summary: Open or download an uploaded file (Open file button)
+      tags:
+      - Admin
+      x-openapi-router-controller: openapi_server.controllers.admin_controller
+  /applications:
+    get:
+      operationId: list_applications
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Application"
+                type: array
+          description: Applications
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: List my applications (Home page)
+      tags:
+      - Applications
+      x-openapi-router-controller: openapi_server.controllers.applications_controller
+    post:
+      operationId: create_application
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/createApplication_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: Created
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Start an application (Start page)
+      tags:
+      - Applications
+      x-openapi-router-controller: openapi_server.controllers.applications_controller
+  /applications/{applicationId}:
+    get:
+      operationId: get_application
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: Application
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Not found
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Get one application with status
+      tags:
+      - Applications
+      x-openapi-router-controller: openapi_server.controllers.applications_controller
+    patch:
+      operationId: update_application
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateApplication_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: Updated
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: "Update city, permit expiry date or process"
+      tags:
+      - Applications
+      x-openapi-router-controller: openapi_server.controllers.applications_controller
+  /applications/{applicationId}/answers:
+    put:
+      operationId: save_answers
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/saveAnswers_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Field"
+                type: array
+          description: Saved
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Save answers to the interview questions
+      tags:
+      - Questions
+      x-openapi-router-controller: openapi_server.controllers.questions_controller
+  /applications/{applicationId}/appointment:
+    get:
+      operationId: get_appointment
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+          description: Appointment
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: No appointment yet
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: "Biometric appointment, once given by the Ausländerbehörde"
+      tags:
+      - Portal
+      x-openapi-router-controller: openapi_server.controllers.portal_controller
+  /applications/{applicationId}/checklist:
+    get:
+      operationId: get_application_checklist
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistState"
+          description: Checklist state
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Checklist with my ticked items (basic option)
+      tags:
+      - Applications
+      x-openapi-router-controller: openapi_server.controllers.applications_controller
+    put:
+      operationId: save_application_checklist
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/saveApplicationChecklist_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistState"
+          description: Saved
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Save ticked checklist items
+      tags:
+      - Applications
+      x-openapi-router-controller: openapi_server.controllers.applications_controller
+  /applications/{applicationId}/comments:
+    get:
+      operationId: list_comments
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Comment"
+                type: array
+          description: Comments
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Comments between student and Ausländerbehörde
+      tags:
+      - Portal
+      x-openapi-router-controller: openapi_server.controllers.portal_controller
+    post:
+      operationId: add_comment
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/addComment_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+          description: Created
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Add a comment or reply
+      tags:
+      - Portal
+      x-openapi-router-controller: openapi_server.controllers.portal_controller
+  /applications/{applicationId}/documents:
+    get:
+      operationId: list_documents
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Document"
+                type: array
+          description: Documents
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: List uploaded documents
+      tags:
+      - Documents
+      x-openapi-router-controller: openapi_server.controllers.documents_controller
+    post:
+      operationId: upload_document
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/uploadDocument_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+          description: Uploaded and scanned
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: File type not supported
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Upload a document; backend runs OCR and the AI check (Upload page)
+      tags:
+      - Documents
+      x-openapi-router-controller: openapi_server.controllers.documents_controller
+  /applications/{applicationId}/documents/{documentId}:
+    delete:
+      operationId: delete_document
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: documentId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Remove an uploaded document
+      tags:
+      - Documents
+      x-openapi-router-controller: openapi_server.controllers.documents_controller
+    get:
+      operationId: get_document
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: documentId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+          description: Document
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Get one document with extracted fields and checks
+      tags:
+      - Documents
+      x-openapi-router-controller: openapi_server.controllers.documents_controller
+  /applications/{applicationId}/email-draft:
+    get:
+      operationId: get_email_draft
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/getEmailDraft_200_response"
+          description: Draft
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Email draft to the Ausländerbehörde (Result page)
+      tags:
+      - Output
+      x-openapi-router-controller: openapi_server.controllers.output_controller
+  /applications/{applicationId}/fields:
+    get:
+      operationId: list_fields
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Field"
+                type: array
+          description: Fields
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: "All form fields with value, source tag and confidence (Review page)"
+      tags:
+      - Review
+      x-openapi-router-controller: openapi_server.controllers.review_controller
+  /applications/{applicationId}/fields/{fieldKey}:
+    patch:
+      operationId: update_field
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      - example: passport_number
+        explode: false
+        in: path
+        name: fieldKey
+        required: true
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateField_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Field"
+          description: Updated field
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Edit or confirm one field
+      tags:
+      - Review
+      x-openapi-router-controller: openapi_server.controllers.review_controller
+  /applications/{applicationId}/pdf:
+    get:
+      operationId: download_pdf
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                format: binary
+                type: string
+          description: PDF file
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Download the filled application as PDF (Result page)
+      tags:
+      - Output
+      x-openapi-router-controller: openapi_server.controllers.output_controller
+  /applications/{applicationId}/questions:
+    get:
+      description: Only fields that could not be read from the documents are returned.
+      operationId: list_questions
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Question"
+                type: array
+          description: Open questions
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Questions still open after scanning (Interview page)
+      tags:
+      - Questions
+      x-openapi-router-controller: openapi_server.controllers.questions_controller
+  /applications/{applicationId}/status:
+    get:
+      operationId: get_status
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusInfo"
+          description: Status
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Status timeline and next step (Home page)
+      tags:
+      - Portal
+      x-openapi-router-controller: openapi_server.controllers.portal_controller
+  /applications/{applicationId}/submit:
+    post:
+      operationId: submit_application
+      parameters:
+      - explode: false
+        in: path
+        name: applicationId
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: Submitted
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Unconfirmed or missing fields
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Confirm everything and send the application for AI check and review
+      tags:
+      - Review
+      x-openapi-router-controller: openapi_server.controllers.review_controller
+  /auth/login:
+    post:
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+          description: Signed in
+        "401":
+          content:
+            application/json:
+              example:
+                code: INVALID_CREDENTIALS
+                message: Email or password is wrong.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Wrong email or password
+        "403":
+          content:
+            application/json:
+              example:
+                code: ROLE_MISMATCH
+                message: This account is not an administrator.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Account does not have the chosen role
+      security: []
+      summary: Sign in as applicant or administrator (Login page)
+      tags:
+      - Auth
+      x-openapi-router-controller: openapi_server.controllers.auth_controller
+  /auth/logout:
+    post:
+      operationId: logout
+      responses:
+        "204":
+          description: Signed out
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Sign out (Log out button)
+      tags:
+      - Auth
+      x-openapi-router-controller: openapi_server.controllers.auth_controller
+  /auth/me:
+    get:
+      operationId: get_me
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+          description: Current user
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: "Current user, used to restore the session"
+      tags:
+      - Auth
+      x-openapi-router-controller: openapi_server.controllers.auth_controller
+  /cities:
+    get:
+      operationId: list_cities
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/City"
+                type: array
+          description: Cities
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: List supported cities (Start page)
+      tags:
+      - Reference
+      x-openapi-router-controller: openapi_server.controllers.reference_controller
+  /cities/{cityId}/checklist:
+    get:
+      operationId: get_checklist
+      parameters:
+      - example: darmstadt
+        explode: false
+        in: path
+        name: cityId
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: process
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProcessType"
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: Checklist
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Not found
+        "401":
+          content:
+            application/json:
+              example:
+                code: UNAUTHORIZED
+                message: Sign in first.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid token
+      summary: Required documents and deadlines for a city and process
+      tags:
+      - Reference
+      x-openapi-router-controller: openapi_server.controllers.reference_controller
+  /hello:
+    get:
+      operationId: say_hello
+      parameters:
+      - description: Name of the user to greet
+        example: Alice
+        explode: true
+        in: query
+        name: name
+        required: true
+        schema:
+          minLength: 1
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                alice:
+                  summary: Greeting for Alice
+                  value:
+                    message: "Hello, Alice!"
+                bob:
+                  summary: Greeting for Bob
+                  value:
+                    message: "Hello, Bob!"
+              schema:
+                $ref: "#/components/schemas/GreetingResponse"
+          description: Greeting message returned
+        "400":
+          content:
+            application/json:
+              example:
+                code: INVALID_NAME
+                message: Query parameter 'name' is required.
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or empty name parameter
+      security: []
+      summary: Say hello to a user
+      tags:
+      - Greeting
+      x-openapi-router-controller: openapi_server.controllers.greeting_controller
+components:
+  parameters:
+    ApplicationId:
+      explode: false
+      in: path
+      name: applicationId
+      required: true
+      schema:
+        type: string
+      style: simple
+  responses:
+    NotFound:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+      description: Not found
+    Unauthorized:
+      content:
+        application/json:
+          example:
+            code: UNAUTHORIZED
+            message: Sign in first.
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+      description: Missing or invalid token
+    Forbidden:
+      content:
+        application/json:
+          example:
+            code: FORBIDDEN
+            message: Administrator access only.
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+      description: "Signed in, but not allowed for this role"
+  schemas:
+    GreetingResponse:
+      example:
+        message: "Hello, Alice!"
+      properties:
+        message:
+          example: "Hello, Alice!"
+          title: message
+          type: string
+      required:
+      - message
+      title: GreetingResponse
+      type: object
+    ProcessType:
+      enum:
+      - application
+      - extension
+      title: ProcessType
+      type: string
+    ServiceOption:
+      description: "checklist = basic option, full = complete application. The in-person\
+        \ route needs no API."
+      enum:
+      - checklist
+      - full
+      title: ServiceOption
+      type: string
+    ApplicationStatus:
+      description: Matches the status labels in the UI.
+      enum:
+      - draft
+      - submitted
+      - ai_check
+      - ready_for_review
+      - needs_second_look
+      - waiting_for_student
+      - appointment_to_set
+      - appointment_set
+      title: ApplicationStatus
+      type: string
+    DocumentType:
+      enum:
+      - passport
+      - enrollment_certificate
+      - health_insurance
+      - financial_proof
+      - rental_contract
+      - biometric_photo
+      - residence_permit
+      - other
+      title: DocumentType
+      type: string
+    Tag:
+      description: "Source of a field value, shown as a confidence tag in the UI."
+      enum:
+      - from_document
+      - from_answer
+      - inferred
+      - please_confirm
+      title: Tag
+      type: string
+    City:
+      example:
+        id: darmstadt
+        name: Darmstadt
+      properties:
+        id:
+          example: darmstadt
+          title: id
+          type: string
+        name:
+          example: Darmstadt
+          title: name
+          type: string
+      title: City
+      type: object
+    Checklist:
+      example:
+        city: city
+        process: application
+        items:
+        - id: id
+          label: label
+          required: true
+          hint: hint
+        - id: id
+          label: label
+          required: true
+          hint: hint
+        deadlineHint: deadlineHint
+      properties:
+        city:
+          title: city
+          type: string
+        process:
+          $ref: "#/components/schemas/ProcessType"
+        items:
+          items:
+            $ref: "#/components/schemas/Checklist_items_inner"
+          title: items
+          type: array
+        deadlineHint:
+          description: "For example: apply before the permit expires"
+          title: deadlineHint
+          type: string
+      title: Checklist
+      type: object
+    ChecklistState:
+      example:
+        checklist:
+          city: city
+          process: application
+          items:
+          - id: id
+            label: label
+            required: true
+            hint: hint
+          - id: id
+            label: label
+            required: true
+            hint: hint
+          deadlineHint: deadlineHint
+        checkedItemIds:
+        - checkedItemIds
+        - checkedItemIds
+      properties:
+        checklist:
+          $ref: "#/components/schemas/Checklist"
+        checkedItemIds:
+          items:
+            type: string
+          title: checkedItemIds
+          type: array
+      title: ChecklistState
+      type: object
+    Application:
+      example:
+        id: id
+        process: application
+        option: checklist
+        city: city
+        permitExpiry: 2000-01-23
+        status: draft
+        createdAt: 2000-01-23T04:56:07.000+00:00
+        updatedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          title: id
+          type: string
+        process:
+          $ref: "#/components/schemas/ProcessType"
+        option:
+          $ref: "#/components/schemas/ServiceOption"
+        city:
+          title: city
+          type: string
+        permitExpiry:
+          format: date
+          nullable: true
+          title: permitExpiry
+          type: string
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        createdAt:
+          format: date-time
+          title: createdAt
+          type: string
+        updatedAt:
+          format: date-time
+          title: updatedAt
+          type: string
+      title: Application
+      type: object
+    Document:
+      example:
+        id: id
+        type: passport
+        fileName: fileName
+        scanStatus: pending
+        checks:
+        - name: not_expired
+          passed: true
+          message: message
+        - name: not_expired
+          passed: true
+          message: message
+        extractedFields:
+        - key: passport_number
+          label: label
+          value: value
+          tag: from_document
+          confidence: 0.08008281904610115
+          confirmed: true
+        - key: passport_number
+          label: label
+          value: value
+          tag: from_document
+          confidence: 0.08008281904610115
+          confirmed: true
+      properties:
+        id:
+          title: id
+          type: string
+        type:
+          $ref: "#/components/schemas/DocumentType"
+        fileName:
+          title: fileName
+          type: string
+        scanStatus:
+          enum:
+          - pending
+          - done
+          - failed
+          title: scanStatus
+          type: string
+        checks:
+          description: Results of the AI document checks
+          items:
+            $ref: "#/components/schemas/Document_checks_inner"
+          title: checks
+          type: array
+        extractedFields:
+          items:
+            $ref: "#/components/schemas/Field"
+          title: extractedFields
+          type: array
+      title: Document
+      type: object
+    Field:
+      example:
+        key: passport_number
+        label: label
+        value: value
+        tag: from_document
+        confidence: 0.08008281904610115
+        confirmed: true
+      properties:
+        key:
+          example: passport_number
+          title: key
+          type: string
+        label:
+          title: label
+          type: string
+        value:
+          nullable: true
+          title: value
+          type: string
+        tag:
+          $ref: "#/components/schemas/Tag"
+        confidence:
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: confidence
+          type: number
+        confirmed:
+          title: confirmed
+          type: boolean
+      title: Field
+      type: object
+    Question:
+      example:
+        key: key
+        label: label
+        type: text
+        options:
+        - options
+        - options
+        required: true
+      properties:
+        key:
+          title: key
+          type: string
+        label:
+          title: label
+          type: string
+        type:
+          enum:
+          - text
+          - date
+          - select
+          - boolean
+          title: type
+          type: string
+        options:
+          items:
+            type: string
+          title: options
+          type: array
+        required:
+          title: required
+          type: boolean
+      title: Question
+      type: object
+    StatusInfo:
+      example:
+        status: draft
+        nextStep: nextStep
+        history:
+        - status: null
+          at: 2000-01-23T04:56:07.000+00:00
+        - status: null
+          at: 2000-01-23T04:56:07.000+00:00
+      properties:
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        nextStep:
+          title: nextStep
+          type: string
+        history:
+          items:
+            $ref: "#/components/schemas/StatusInfo_history_inner"
+          title: history
+          type: array
+      title: StatusInfo
+      type: object
+    Comment:
+      example:
+        id: id
+        author: student
+        text: text
+        createdAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          title: id
+          type: string
+        author:
+          enum:
+          - student
+          - authority
+          - ai_agent
+          title: author
+          type: string
+        text:
+          title: text
+          type: string
+        createdAt:
+          format: date-time
+          title: createdAt
+          type: string
+      title: Comment
+      type: object
+    Appointment:
+      example:
+        date: 2027-01-14
+        time: 10:30
+        place: Darmstadt foreigners’ office
+        notes: notes
+      properties:
+        date:
+          example: 2027-01-14
+          format: date
+          title: date
+          type: string
+        time:
+          example: 10:30
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          title: time
+          type: string
+        place:
+          example: Darmstadt foreigners’ office
+          title: place
+          type: string
+        notes:
+          title: notes
+          type: string
+      required:
+      - date
+      - place
+      - time
+      title: Appointment
+      type: object
+    ErrorResponse:
+      example:
+        code: NOT_FOUND
+        message: message
+      properties:
+        code:
+          example: NOT_FOUND
+          title: code
+          type: string
+        message:
+          title: message
+          type: string
+      required:
+      - code
+      - message
+      title: ErrorResponse
+      type: object
+    AiCheckLevel:
+      description: "Result of the AI pre-check, shown as a colored label."
+      enum:
+      - green
+      - yellow
+      - red
+      title: AiCheckLevel
+      type: string
+    Role:
+      enum:
+      - applicant
+      - admin
+      title: Role
+      type: string
+    User:
+      example:
+        id: id
+        name: name
+        email: email
+        role: applicant
+      properties:
+        id:
+          title: id
+          type: string
+        name:
+          title: name
+          type: string
+        email:
+          format: email
+          title: email
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+      required:
+      - email
+      - id
+      - name
+      - role
+      title: User
+      type: object
+    LoginRequest:
+      description: role is what the user picked on the login screen. The server checks
+        it against the account and answers 403 if it does not match.
+      example:
+        email: email
+        password: password
+        role: applicant
+      properties:
+        email:
+          format: email
+          title: email
+          type: string
+        password:
+          format: password
+          title: password
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+      required:
+      - email
+      - password
+      - role
+      title: LoginRequest
+      type: object
+    LoginResponse:
+      example:
+        token: token
+        user:
+          id: id
+          name: name
+          email: email
+          role: applicant
+      properties:
+        token:
+          title: token
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+      - token
+      - user
+      title: LoginResponse
+      type: object
+    AdminApplicationSummary:
+      example:
+        id: A-1001
+        applicantName: applicantName
+        process: application
+        city: city
+        aiCheck: green
+        status: draft
+        updatedAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          example: A-1001
+          title: id
+          type: string
+        applicantName:
+          title: applicantName
+          type: string
+        process:
+          $ref: "#/components/schemas/ProcessType"
+        city:
+          title: city
+          type: string
+        aiCheck:
+          $ref: "#/components/schemas/AiCheckLevel"
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        updatedAt:
+          format: date-time
+          title: updatedAt
+          type: string
+      title: AdminApplicationSummary
+      type: object
+    AdminApplicationDetail:
+      allOf:
+      - $ref: "#/components/schemas/AdminApplicationSummary"
+      - properties:
+          documents:
+            items:
+              $ref: "#/components/schemas/Document"
+            type: array
+          fields:
+            items:
+              $ref: "#/components/schemas/Field"
+            type: array
+          comments:
+            items:
+              $ref: "#/components/schemas/Comment"
+            type: array
+          appointment:
+            $ref: "#/components/schemas/AdminApplicationDetail_allOf_appointment"
+        type: object
+      example:
+        id: A-1001
+        applicantName: applicantName
+        process: application
+        city: city
+        aiCheck: green
+        status: draft
+        updatedAt: 2000-01-23T04:56:07.000+00:00
+        documents:
+        - id: id
+          type: passport
+          fileName: fileName
+          scanStatus: pending
+          checks:
+          - name: not_expired
+            passed: true
+            message: message
+          - name: not_expired
+            passed: true
+            message: message
+          extractedFields:
+          - key: passport_number
+            label: label
+            value: value
+            tag: from_document
+            confidence: 0.08008281904610115
+            confirmed: true
+          - key: passport_number
+            label: label
+            value: value
+            tag: from_document
+            confidence: 0.08008281904610115
+            confirmed: true
+        - id: id
+          type: passport
+          fileName: fileName
+          scanStatus: pending
+          checks:
+          - name: not_expired
+            passed: true
+            message: message
+          - name: not_expired
+            passed: true
+            message: message
+          extractedFields:
+          - key: passport_number
+            label: label
+            value: value
+            tag: from_document
+            confidence: 0.08008281904610115
+            confirmed: true
+          - key: passport_number
+            label: label
+            value: value
+            tag: from_document
+            confidence: 0.08008281904610115
+            confirmed: true
+        fields:
+        - key: passport_number
+          label: label
+          value: value
+          tag: from_document
+          confidence: 0.08008281904610115
+          confirmed: true
+        - key: passport_number
+          label: label
+          value: value
+          tag: from_document
+          confidence: 0.08008281904610115
+          confirmed: true
+        comments:
+        - id: id
+          author: student
+          text: text
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        - id: id
+          author: student
+          text: text
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        appointment: {}
+      title: AdminApplicationDetail
+    ApplicationCounts:
+      additionalProperties:
+        type: integer
+      description: "Number of applications per status, for the cards on the review\
+        \ list."
+      example:
+        ready_for_review: 1
+        needs_second_look: 1
+        appointment_to_set: 1
+        waiting_for_student: 1
+        appointment_set: 1
+      type: object
+    createApplication_request:
+      properties:
+        process:
+          $ref: "#/components/schemas/ProcessType"
+        city:
+          example: darmstadt
+          title: city
+          type: string
+        option:
+          $ref: "#/components/schemas/ServiceOption"
+      required:
+      - city
+      - option
+      - process
+      title: createApplication_request
+      type: object
+    updateApplication_request:
+      properties:
+        city:
+          title: city
+          type: string
+        permitExpiry:
+          format: date
+          title: permitExpiry
+          type: string
+      title: updateApplication_request
+      type: object
+    saveApplicationChecklist_request:
+      properties:
+        checkedItemIds:
+          items:
+            type: string
+          title: checkedItemIds
+          type: array
+      required:
+      - checkedItemIds
+      title: saveApplicationChecklist_request
+      type: object
+    uploadDocument_request:
+      properties:
+        file:
+          format: binary
+          type: string
+        type:
+          $ref: "#/components/schemas/DocumentType"
+      required:
+      - file
+      - type
+      type: object
+    saveAnswers_request:
+      properties:
+        answers:
+          additionalProperties:
+            type: string
+          example:
+            reason_for_stay: Master studies
+            address: "Example Str. 1, Darmstadt"
+          title: answers
+          type: object
+      required:
+      - answers
+      title: saveAnswers_request
+      type: object
+    updateField_request:
+      properties:
+        value:
+          title: value
+          type: string
+        confirmed:
+          title: confirmed
+          type: boolean
+      title: updateField_request
+      type: object
+    getEmailDraft_200_response:
+      example:
+        to: to
+        subject: subject
+        body: body
+        attachments:
+        - attachments
+        - attachments
+      properties:
+        to:
+          format: email
+          title: to
+          type: string
+        subject:
+          title: subject
+          type: string
+        body:
+          title: body
+          type: string
+        attachments:
+          items:
+            type: string
+          title: attachments
+          type: array
+      title: getEmailDraft_200_response
+      type: object
+    addComment_request:
+      properties:
+        text:
+          title: text
+          type: string
+      required:
+      - text
+      title: addComment_request
+      type: object
+    adminAddComment_request:
+      properties:
+        text:
+          minLength: 1
+          title: text
+          type: string
+      required:
+      - text
+      title: adminAddComment_request
+      type: object
+    Checklist_items_inner:
+      example:
+        id: id
+        label: label
+        required: true
+        hint: hint
+      properties:
+        id:
+          title: id
+          type: string
+        label:
+          title: label
+          type: string
+        required:
+          title: required
+          type: boolean
+        hint:
+          title: hint
+          type: string
+      title: Checklist_items_inner
+      type: object
+    Document_checks_inner:
+      example:
+        name: not_expired
+        passed: true
+        message: message
+      properties:
+        name:
+          example: not_expired
+          title: name
+          type: string
+        passed:
+          title: passed
+          type: boolean
+        message:
+          title: message
+          type: string
+      title: Document_checks_inner
+      type: object
+    StatusInfo_history_inner:
+      example:
+        status: null
+        at: 2000-01-23T04:56:07.000+00:00
+      properties:
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        at:
+          format: date-time
+          title: at
+          type: string
+      title: StatusInfo_history_inner
+      type: object
+    AdminApplicationDetail_allOf_appointment:
+      example: {}
+      nullable: true
+      type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      scheme: bearer
+      type: http
+      x-bearerInfoFunc: openapi_server.controllers.security_controller.info_from_bearerAuth
