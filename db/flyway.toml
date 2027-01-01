@@ -1,2 +1,7 @@
 [flyway]
 locations = ["filesystem:/flyway/migrations"]
+
+[environments.default]
+url = "jdbc:postgresql://db:5432/appdb"
+user = "appuser"
+password = "secretpassword"

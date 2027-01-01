@@ -61,7 +61,7 @@ paths:
       tags:
       - Reference
       summary: Required documents and deadlines for a city and process
-      operationId: getChecklist
+      operationId: api.cities.checklist
       parameters:
       - name: cityId
         in: path
@@ -890,8 +890,8 @@ components:
     ProcessType:
       type: string
       enum:
-      - application
-      - extension
+      - residence_permit
+      - anmeldung
     ServiceOption:
       type: string
       description: checklist = basic option, full = complete application. The in-person route needs no

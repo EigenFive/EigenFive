@@ -18,14 +18,11 @@ services:
 
   flyway:
     image: flyway/flyway:13.15.0-alpine
-    command:
-      - "-url=jdbc:postgresql://db:5432/${POSTGRES_DB:-appdb}"
-      - "-user=${POSTGRES_USER:-appuser}"
-      - "-password=${POSTGRES_PASSWORD:-secretpassword}"
-      - "-locations=filesystem:/flyway/migrations"
-      - "migrate"
+    environment:
+      FLYWAY_ENVIRONMENT: default
     volumes:
       - ./db/migrations:/flyway/migrations:ro
+      - ./db/flyway.toml:/flyway/conf/flyway.toml:ro
     depends_on:
       db:
         condition: service_healthy

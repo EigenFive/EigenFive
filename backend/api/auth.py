@@ -80,7 +80,7 @@ def register(body: dict):
     password = body["password"]
     full_name = (body.get("full_name") or "").strip() or None
 
-    role = db.session.scalar(db.select(Role).where(Role.name == "user"))
+    role = db.session.scalar(db.select(Role).where(Role.name == "applicant"))
     if role is None:
         return jsonify({"error": "Default role not configured"}), 500
 
