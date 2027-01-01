@@ -1,53 +1,48 @@
 import { useNavigate } from "react-router-dom";
 import { useAppState } from "../AppState";
+import { checklistFor } from "../flow";
 import AuthorityComments from "../components/AuthorityComments";
 
 export default function Result() {
-  const { state, update } = useAppState();
+  const { state } = useAppState();
   const navigate = useNavigate();
-  const isExtension = state.process.includes("extension");
-
-  const date = new Date(state.expiry);
-  if (isExtension) date.setMonth(date.getMonth() - 3);
-  const deadline = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-
-  const funding = `Proof of funding: ${state.answers.funding || "Blocked account"}`;
-  const items = isExtension
-    ? ["Passport and a copy", "Enrollment certificate (current semester)", funding, "Health insurance confirmation", "Passport photo", "Confirmation of your registered address"]
-    : ["Passport and a copy", "Entry visa or proof of legal entry", "Admission or enrollment certificate", funding, "Health insurance confirmation", "Passport photo", "Confirmation of your registered address"];
-
-  const toggle = (i) =>
-    update({ checked: { ...state.checked, [i]: !state.checked[i] } });
+  const docs = state.documents || {};
+  const items = checklistFor(state);
+  const isDone = (id) => (id === "passport" ? !!state.passport : !!docs[id]);
+  const doneCount = items.filter((i) => isDone(i.id)).length;
 
   return (
     <>
-      <h1>Your draft is ready</h1>
+      <h1>Your application status</h1>
       <p className="lead">
-        Review the draft, bring the documents below, and send your application yourself.
+        {state.sent
+          ? "Your application was submitted. The foreigners’ office will review it."
+          : "You have not submitted your application yet."}
       </p>
+
       <div className="card">
-        <strong>{isExtension ? `Send your application by ${deadline}` : `Apply before ${deadline}`}</strong>
-        <p className="note" style={{ margin: "6px 0 0" }}>
-          Check your city’s own page for the current rule. This date is an example.
-        </p>
-      </div>
-      <div className="card">
-        <strong>Checklist for {state.city}</strong>
-        {items.map((item, i) => (
-          <label className="check" key={item}>
-            <input type="checkbox" checked={!!state.checked[i]} onChange={() => toggle(i)} />
-            {item}
-          </label>
+        <h2 className="card-title">Your documents ({doneCount} of {items.length})</h2>
+        {items.map((item) => (
+          <div className="review-row" key={item.id}>
+            <small>{item.label}</small>
+            {isDone(item.id) ? <span className="ok">Uploaded</span> : <span className="missing">Missing</span>}
+          </div>
         ))}
       </div>
 
       <AuthorityComments />
 
       <div className="row">
-        <button onClick={() => navigate("/review")}>Back to review</button>
-        <button onClick={() => alert("Demo: PDF download comes with the backend")}>Download draft form</button>
-        <button className="primary" onClick={() => navigate("/home")}>Go to home</button>
+        <button type="button" onClick={() => navigate("/payment")}>Back to payment</button>
+        <button
+          type="button"
+          onClick={() => alert("Demo: the real version downloads your filled-in draft form as a PDF.")}
+        >
+          Download draft form
+        </button>
+        <button type="button" className="primary" onClick={() => navigate("/home")}>Go to home</button>
       </div>
+
       <p className="note">Draft only, not legal advice. The foreigners’ office makes the decision.</p>
     </>
   );

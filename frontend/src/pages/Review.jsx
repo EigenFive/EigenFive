@@ -1,88 +1,88 @@
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useAppState } from "../AppState";
-import ConfidenceTag from "../components/ConfidenceTag";
-import { fakeStudent } from "../mocks/fakeApplication";
+import { useAuth } from "../AuthContext";
+import { checklistFor, deriveApplication, fmtDate, visibleFields } from "../flow";
 
 export default function Review() {
   const { state, update } = useAppState();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const isExtension = state.process.includes("extension");
+  const [confirmed, setConfirmed] = useState(false);
 
-  const fields = [
-    { key: "name", label: "Surname, given names", value: fakeStudent.name, level: "doc", source: "Passport scan, reliable read" },
-    { key: "birth", label: "Date of birth", value: fakeStudent.birth, level: "doc", source: "Passport scan, reliable read" },
-    { key: "passport", label: "Passport number", value: fakeStudent.passport, level: "confirm", source: "Passport scan, one character unclear" },
-    { key: "university", label: "University", value: fakeStudent.university, level: "doc", source: "Enrollment certificate" },
-    { key: "office", label: "Responsible office", value: `${state.city} foreigners’ office`, level: "inferred", source: "Worked out from the city you chose" },
-    { key: "funding", label: "Proof of funding", value: state.answers.funding || "Blocked account", level: "answer", source: "Your answer in the questions" },
-    { key: "insurance", label: "Health insurance", value: state.answers.insurance || "Public", level: "answer", source: "Your answer in the questions" },
-    { key: "expiry", label: isExtension ? "Current permit expires" : "Entry visa valid until", value: state.expiry, level: "confirm", source: "Your answer. Please check it against your document" },
-  ];
+  const app = state.application ?? deriveApplication(state, user);
+  const docs = state.documents || {};
+  const items = checklistFor(state).filter((i) => i.id !== "passport");
+  const missing = items.filter((i) => !docs[i.id]);
+  const canSubmit = confirmed && !!state.passport && missing.length === 0;
 
-  const shown = fields.map((f) =>
-    f.level === "confirm" && state.confirmed[f.key]
-      ? { ...f, level: "answer", source: "Confirmed by you" }
-      : f
-  );
-  const open = shown.filter((f) => f.level === "confirm").length;
+  function submit() {
+    update({ sent: true });
+    navigate("/payment");
+  }
 
   return (
     <>
-      <h1>Check your draft</h1>
-      <p className="lead">
-        Every field shows where it came from. Fields marked “Please confirm”
-        need your eyes before you continue.
-      </p>
+      <h1>Review and submit</h1>
+      <p className="lead">Check everything once more. You can go back to change anything.</p>
+
       <div className="card">
-        {shown.map((f) => (
-          <div className="field" key={f.key}>
-            <div>
-              <small>{f.label}</small>
-              <strong>{f.value}</strong>
-              <small>{f.source}</small>
-            </div>
-            {f.level === "confirm" ? (
-              <div>
-                <ConfidenceTag level="confirm" />
-                <div style={{ marginTop: 6, textAlign: "right" }}>
-                  <button
-                    onClick={() =>
-                      update({ confirmed: { ...state.confirmed, [f.key]: true } })
-                    }
-                  >
-                    Confirm
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <ConfidenceTag level={f.level} />
-            )}
+        <h2 className="card-title">Passport</h2>
+        {state.passport ? (
+          <div className="file-row">
+            <div className="file-meta">{state.passport.file.name}</div>
+            <a className="btn-link" href={state.passport.file.url} target="_blank" rel="noreferrer">View</a>
+          </div>
+        ) : (
+          <p className="missing">Missing. <Link to="/passport">Upload your passport</Link></p>
+        )}
+      </div>
+
+      <div className="card">
+        <h2 className="card-title">Your application</h2>
+        {visibleFields(app).map((d) => (
+          <div className="review-row" key={d.key}>
+            <small>{d.label}</small>
+            <strong>{d.type === "date" ? fmtDate(app[d.key]) : app[d.key] || "Missing"}</strong>
           </div>
         ))}
+        <div className="row"><Link className="btn-link" to="/application">Edit</Link></div>
       </div>
 
       <div className="card">
-        <label htmlFor="expiry">
-          {isExtension ? "Permit expiry date" : "Entry visa end date"} (change it to see the deadline change)
-        </label>
-        <input
-          id="expiry"
-          type="date"
-          value={state.expiry}
-          onChange={(e) =>
-            update({
-              expiry: e.target.value || state.expiry,
-              confirmed: { ...state.confirmed, expiry: false },
-            })
-          }
-        />
+        <h2 className="card-title">Documents</h2>
+        {items.map((item) => {
+          const d = docs[item.id];
+          return (
+            <div className="review-row" key={item.id}>
+              <small>{item.label}</small>
+              {d ? (
+                <a href={d.url} target="_blank" rel="noreferrer">{d.name}</a>
+              ) : (
+                <span className="missing">Missing</span>
+              )}
+            </div>
+          );
+        })}
+        {missing.length > 0 && <div className="row"><Link className="btn-link" to="/documents">Upload missing documents</Link></div>}
       </div>
 
-      <div className="row">
-        <button onClick={() => navigate("/interview")}>Back</button>
-        <button className="primary" disabled={open > 0} onClick={() => navigate("/result")}>
-          {open > 0 ? `${open} to confirm` : "Looks right. Continue"}
-        </button>
+      <div className="card">
+        <label className="check">
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          I confirm that the information and documents are correct.
+        </label>
+        {!canSubmit && (
+          <p className="note">
+            {!state.passport ? "Upload your passport first. " : ""}
+            {missing.length > 0 ? `${missing.length} document(s) still missing. ` : ""}
+            {!confirmed ? "Tick the confirmation to submit." : ""}
+          </p>
+        )}
+        <div className="row">
+          <button type="button" onClick={() => navigate("/documents")}>Back</button>
+          <button type="button" className="primary" disabled={!canSubmit} onClick={submit}>Submit application</button>
+        </div>
       </div>
     </>
   );
