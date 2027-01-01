@@ -14,8 +14,8 @@ function loadUser() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(loadUser);
 
-  function login({ role, email }) {
-    const name = role === "admin" ? "Ausländerbehörde" : email.split("@")[0];
+  function login({ role, email, name: givenName }) {
+    const name = role === "admin" ? "Ausländerbehörde" : givenName || email.split("@")[0];
     const u = { role, email, name };
     localStorage.setItem(KEY, JSON.stringify(u));
     setUser(u);

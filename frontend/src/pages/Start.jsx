@@ -1,9 +1,17 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppState } from "../AppState";
 
 export default function Start() {
-  const { state, update } = useAppState();
+  const { update } = useAppState();
   const navigate = useNavigate();
+  const [process, setProcess] = useState("");
+  const [city, setCity] = useState("");
+
+  function start() {
+    update({ process, city });
+    navigate("/interview");
+  }
 
   return (
     <>
@@ -16,9 +24,11 @@ export default function Start() {
         <label htmlFor="process">What do you need?</label>
         <select
           id="process"
-          value={state.process}
-          onChange={(e) => update({ process: e.target.value })}
+          required
+          value={process}
+          onChange={(e) => setProcess(e.target.value)}
         >
+          <option value="" disabled>Select</option>
           <option>Residence permit application</option>
           <option>Residence permit extension</option>
         </select>
@@ -26,15 +36,17 @@ export default function Start() {
         <label htmlFor="city">Your city</label>
         <select
           id="city"
-          value={state.city}
-          onChange={(e) => update({ city: e.target.value })}
+          required
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
         >
+          <option value="" disabled>Select</option>
           <option>Darmstadt</option>
           <option>Frankfurt</option>
           <option>Dieburg</option>
         </select>
 
-        <button className="primary" onClick={() => navigate("/upload")}>
+        <button className="primary" onClick={start} disabled={!process || !city}>
           Start application
         </button>
       </div>

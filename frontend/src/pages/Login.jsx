@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 
 export default function Login() {
@@ -10,7 +10,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  if (user) return <Navigate to={user.role === "admin" ? "/admin" : "/"} replace />;
+if (user) return <Navigate to={user.role === "admin" ? "/admin" : "/home"} replace />;
 
   function submit(e) {
     e.preventDefault();
@@ -19,7 +19,7 @@ export default function Login() {
       return;
     }
     const u = login({ role, email });
-    navigate(u.role === "admin" ? "/admin" : "/", { replace: true });
+    navigate(u.role === "admin" ? "/admin" : "/home", { replace: true });
   }
 
   return (
@@ -54,6 +54,7 @@ export default function Login() {
           <button type="submit" className="login-submit">
             Sign in as {role === "admin" ? "administrator" : "applicant"}
           </button>
+          {role === "applicant" && (<p className="login-note">New here? <Link to="/register">Create an account</Link></p>)}
 
           <p className="login-note">Demo only: any email and password work. Real sign-in comes with the backend.</p>
         </form>

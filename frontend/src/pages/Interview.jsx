@@ -1,65 +1,96 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppState } from "../AppState";
-
-const questions = [
-  {
-    key: "funding",
-    text: "How do you pay for your living costs?",
-    options: ["Blocked account", "Scholarship", "Declaration of support from parents", "Job income"],
-    term: "Finanzierungsnachweis",
-    explain:
-      "The office wants proof that you can pay for your stay. A blocked account, a scholarship letter, or a signed declaration of support are common proofs.",
-  },
-  {
-    key: "insurance",
-    text: "Do you have health insurance in Germany?",
-    options: ["Public (for example TK, AOK)", "Private", "Not yet"],
-    term: "Krankenversicherung",
-    explain:
-      "Students need valid health insurance to get or extend a residence permit. Public insurance gives you a confirmation letter you can upload.",
-  },
-];
+import { FUNDING_OPTIONS, INSURANCE_OPTIONS } from "../flow";
 
 export default function Interview() {
   const { state, update } = useAppState();
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
-  const q = questions[step];
-  const last = step === questions.length - 1;
-  const selected = state.answers[q.key];
+  const answers = state.answers || {};
 
-  const choose = (value) =>
-    update({ answers: { ...state.answers, [q.key]: value } });
-  const next = () => (last ? navigate("/review") : setStep(step + 1));
-  const back = () => (step === 0 ? navigate("/upload") : setStep(step - 1));
+  function setAnswer(key, value) {
+    const changes = { answers: { ...answers, [key]: value } };
+    // keep an already opened application form in step with the answers
+    if (state.application) changes.application = { ...state.application, [key]: value };
+    update(changes);
+  }
+
+  const ready =
+    answers.funding &&
+    (answers.funding !== "Other" || (answers.fundingOther || "").trim()) &&
+    answers.insurance &&
+    (answers.insuranceName || "").trim();
 
   return (
     <>
-      <div className="progress">
-        <i style={{ width: `${((step + 1) / questions.length) * 100}%` }} />
-      </div>
-      <h1>{q.text}</h1>
-      <details style={{ marginBottom: 20 }}>
-        <summary>What does “{q.term}” mean?</summary>
-        <p className="note">{q.explain}</p>
-      </details>
-      {q.options.map((o) => (
-        <label className="option" key={o}>
-          <input
-            type="radio"
-            name={q.key}
-            checked={selected === o}
-            onChange={() => choose(o)}
-          />
-          {o}
-        </label>
-      ))}
-      <div className="row">
-        <button onClick={back}>Back</button>
-        <button className="primary" disabled={!selected} onClick={next}>
-          {last ? "Review answers" : "Next question"}
-        </button>
+      <h1>Two quick questions</h1>
+      <p className="lead">Your answers decide which documents you need to bring.</p>
+
+      <div className="card">
+        <fieldset className="question">
+          <legend>How will you pay for your stay?</legend>
+          <p className="note">This is your proof of financial means.</p>
+          {FUNDING_OPTIONS.map((o) => (
+            <label className="option" key={o.value}>
+              <input
+                type="radio"
+                name="funding"
+                value={o.value}
+                checked={answers.funding === o.value}
+                onChange={() => setAnswer("funding", o.value)}
+              />
+              <strong>{o.value}</strong><br />
+              <span className="note">{o.hint}</span>
+            </label>
+          ))}
+
+          {answers.funding === "Other" && (
+            <div className="text-field">
+              <label htmlFor="funding-other">Describe your means of financial proof</label>
+              <input
+                id="funding-other"
+                type="text"
+                value={answers.fundingOther || ""}
+                onChange={(e) => setAnswer("fundingOther", e.target.value)}
+                placeholder="For example: savings from a part-time job plus a parent’s bank guarantee"
+              />
+            </div>
+          )}
+        </fieldset>
+
+        <fieldset className="question">
+          <legend>Which health insurance do you have?</legend>
+          {INSURANCE_OPTIONS.map((o) => (
+            <label className="option" key={o.value}>
+              <input
+                type="radio"
+                name="insurance"
+                value={o.value}
+                checked={answers.insurance === o.value}
+                onChange={() => setAnswer("insurance", o.value)}
+              />
+              <strong>{o.value}</strong><br />
+              <span className="note">{o.hint}</span>
+            </label>
+          ))}
+
+          <div className="text-field">
+            <label htmlFor="insurance-name">Name of your insurance</label>
+            <input
+              id="insurance-name"
+              type="text"
+              value={answers.insuranceName || ""}
+              onChange={(e) => setAnswer("insuranceName", e.target.value)}
+              placeholder="For example: TK, AOK, Barmer, Allianz"
+            />
+          </div>
+        </fieldset>
+
+        <div className="row">
+          <button type="button" onClick={() => navigate("/")}>Back</button>
+          <button type="button" className="primary" disabled={!ready} onClick={() => navigate("/checklist")}>
+            Continue
+          </button>
+        </div>
       </div>
     </>
   );

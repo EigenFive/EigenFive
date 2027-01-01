@@ -3,10 +3,14 @@ import LogoutButton from "./LogoutButton";
 
 const steps = [
   ["/", "Start"],
-  ["/upload", "Documents"],
   ["/interview", "Questions"],
+  ["/checklist", "Checklist"],
+  ["/passport", "Passport"],
+  ["/application", "Application"],
+  ["/documents", "Documents"],
   ["/review", "Review"],
-  ["/result", "Result"],
+  ["/payment", "Payment"],
+  ["/result", "Status"],
 ];
 
 export default function Layout() {
@@ -33,6 +37,9 @@ export default function Layout() {
         <div className="rail-foot">
           <Link to="/home" className={pathname === "/home" ? "homelink on" : "homelink"}>
             Home
+          </Link>
+          <Link to="/subscription" className={pathname === "/subscription" ? "homelink on" : "homelink"}>
+            Subscription
           </Link>
           <LogoutButton />
         </div>
